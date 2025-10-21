@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  unsubscriber-agent:
+    build: .
+    container_name: email-unsubscriber
+    environment:
+      - DISPLAY=:99
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - LANGSMITH_TRACING=${LANGSMITH_TRACING:-true}
+      - LANGSMITH_API_KEY=${LANGSMITH_API_KEY}
+      - LANGSMITH_PROJECT=${LANGSMITH_PROJECT:-email-unsubscriber}
+      - LANGSMITH_ENDPOINT=${LANGSMITH_ENDPOINT:-https://api.smith.langchain.com}
+      - EMAIL_READER_MODEL=${EMAIL_READER_MODEL:-openrouter/anthropic/claude-3.5-sonnet}
+      - CLASSIFIER_MODEL=${CLASSIFIER_MODEL:-openrouter/meta-llama/llama-3.1-8b-instruct}
+      - DECISION_MODEL=${DECISION_MODEL:-openrouter/anthropic/claude-3.5-sonnet}
+      - UNSUBSCRIBE_MODEL=${UNSUBSCRIBE_MODEL:-anthropic/claude-sonnet-4-5}
+      - DRY_RUN=${DRY_RUN:-true}
+      - MCP_SERVER_TYPE=stdio
+      - MCP_SERVER_COMMAND=node
+      - MCP_SERVER_ARGS=/app/gmail-mcp-server/dist/index.js
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ${GMAIL_MCP_PATH:-../Gmail-MCP-Server}:/app/gmail-mcp-server:rw
+      - ${HOME}/.gmail-mcp:/home/agentuser/.gmail-mcp:ro
+    ports:
+      - "5900:5900"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - SYS_CHROOT
+    read_only: false
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+    command: ["run", "--max-emails", "5", "--dry-run"]
